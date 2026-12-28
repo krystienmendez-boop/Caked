@@ -7,6 +7,7 @@ const NAV = [
   { to: "/lab", label: "Inspiration Lab" },
   { to: "/creations", label: "My Creations" },
   { to: "/bakery", label: "Find a Bakery" },
+  { to: "/partners", label: "For Bakeries" },
 ] as const;
 
 export function SiteHeader() {
@@ -62,6 +63,17 @@ export function SiteFooter() {
       <p className="mx-auto mt-6 max-w-sm text-sm text-primary-foreground/70">
         A design studio for cakes worth remembering. Compose, collect and keep your ideas.
       </p>
+      <nav
+        aria-label="Footer"
+        className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3"
+      >
+        <Link to="/bakery" className="eyebrow text-gold hover:text-primary-foreground">
+          Find a Bakery
+        </Link>
+        <Link to="/partners" className="eyebrow text-gold hover:text-primary-foreground">
+          For Bakeries
+        </Link>
+      </nav>
     </footer>
   );
 }

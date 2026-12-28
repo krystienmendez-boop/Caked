@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BakeryRouteImport } from './routes/bakery'
 import { Route as CreationsRouteImport } from './routes/creations'
 import { Route as LabRouteImport } from './routes/lab'
+import { Route as PartnersRouteImport } from './routes/partners'
 import { Route as StudioRouteImport } from './routes/studio'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const LabRoute = LabRouteImport.update({
   path: '/lab',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartnersRoute = PartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudioRoute = StudioRouteImport.update({
   id: '/studio',
   path: '/studio',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/bakery': typeof BakeryRoute
   '/creations': typeof CreationsRoute
   '/lab': typeof LabRoute
+  '/partners': typeof PartnersRoute
   '/studio': typeof StudioRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/bakery': typeof BakeryRoute
   '/creations': typeof CreationsRoute
   '/lab': typeof LabRoute
+  '/partners': typeof PartnersRoute
   '/studio': typeof StudioRoute
 }
 export interface FileRoutesById {
@@ -61,14 +69,22 @@ export interface FileRoutesById {
   '/bakery': typeof BakeryRoute
   '/creations': typeof CreationsRoute
   '/lab': typeof LabRoute
+  '/partners': typeof PartnersRoute
   '/studio': typeof StudioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/bakery' | '/creations' | '/lab' | '/studio'
+  fullPaths: '/' | '/bakery' | '/creations' | '/lab' | '/partners' | '/studio'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/bakery' | '/creations' | '/lab' | '/studio'
-  id: '__root__' | '/' | '/bakery' | '/creations' | '/lab' | '/studio'
+  to: '/' | '/bakery' | '/creations' | '/lab' | '/partners' | '/studio'
+  id:
+    | '__root__'
+    | '/'
+    | '/bakery'
+    | '/creations'
+    | '/lab'
+    | '/partners'
+    | '/studio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +92,7 @@ export interface RootRouteChildren {
   BakeryRoute: typeof BakeryRoute
   CreationsRoute: typeof CreationsRoute
   LabRoute: typeof LabRoute
+  PartnersRoute: typeof PartnersRoute
   StudioRoute: typeof StudioRoute
 }
 
@@ -109,6 +126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partners': {
+      id: '/partners'
+      path: '/partners'
+      fullPath: '/partners'
+      preLoaderRoute: typeof PartnersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/studio': {
       id: '/studio'
       path: '/studio'
@@ -124,6 +148,7 @@ const rootRouteChildren: RootRouteChildren = {
   BakeryRoute: BakeryRoute,
   CreationsRoute: CreationsRoute,
   LabRoute: LabRoute,
+  PartnersRoute: PartnersRoute,
   StudioRoute: StudioRoute,
 }
 export const routeTree = rootRouteImport

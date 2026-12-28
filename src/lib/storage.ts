@@ -1,6 +1,7 @@
 // Everything a visitor saves stays on their own device (browser storage). Call only in effects and handlers.
 import { normalizeDesign, type CakeDesign } from "./cake";
 import { isElementCategory, type BriefSent, type ElementCategoryId, type LabElement } from "./lab";
+import { isPartnerTier, type PartnerTierId } from "./partners";
 
 export interface Creation {
   id: string;
@@ -45,7 +46,18 @@ const KEYS = {
   draft: "cake-atelier.studio-draft",
   lab: "cake-atelier.lab-draft",
   link: "cake-atelier.lab-link",
+  partners: "cake-atelier.partner-applications",
 } as const;
+
+export interface PartnerApplication {
+  id: string;
+  createdAt: number;
+  bakeryName: string;
+  presence: string;
+  cityState: string;
+  email: string;
+  tier: PartnerTierId;
+}
 
 function read(key: string): unknown {
   try {
@@ -175,5 +187,19 @@ export function loadLink(): LabLink | null {
   };
 }
 export const saveLink = (link: LabLink | null) => write(KEYS.link, link);
+
+export function loadPartnerApplications(): PartnerApplication[] {
+  const raw = read(KEYS.partners);
+  if (!Array.isArray(raw)) return [];
+  return (raw as PartnerApplication[]).filter(
+    (a) =>
+      a &&
+      typeof a.id === "string" &&
+      typeof a.bakeryName === "string" &&
+      typeof a.email === "string" &&
+      isPartnerTier(a.tier),
+  );
+}
+export const savePartnerApplications = (list: PartnerApplication[]) => write(KEYS.partners, list);
 
 export const newId = () => crypto.randomUUID();

@@ -152,34 +152,48 @@ function Bakery() {
           ) : q || here ? (
             <>
               <h2 className="mt-5 text-2xl text-primary">
-                No bakeries are listed near {q ? (place.data?.name ?? q) : "you"} yet
+                Be one of the first bakeries in your area
               </h2>
               <p className="mx-auto mt-3 max-w-sm leading-relaxed text-muted-foreground">
-                The map shows the area you searched, with no pins because there are no listings.
-                When bakeries join, their pins and photographs will appear here.
+                No bakeries are listed near {q ? (place.data?.name ?? q) : "you"} yet. The map shows
+                the area you searched, with no pins because there are no listings.
               </p>
+              <Link to="/partners" className={btn({ variant: "gold", className: "mt-7" })}>
+                See partner plans
+              </Link>
             </>
           ) : (
             <>
-              <h2 className="mt-5 text-2xl text-primary">The directory is not open yet</h2>
+              <h2 className="mt-5 text-2xl text-primary">
+                Be one of the first bakeries in your area
+              </h2>
               <p className="mx-auto mt-3 max-w-sm leading-relaxed text-muted-foreground">
-                No bakeries have been listed so far. Search your area to check, and in the meantime
-                your designs are yours to share with any baker you trust.
+                No bakeries have been listed so far. Search your area to check, or join as a bakery
+                partner so customers can find you here.
               </p>
+              <Link to="/partners" className={btn({ variant: "gold", className: "mt-7" })}>
+                See partner plans
+              </Link>
             </>
           )}
         </div>
       </section>
 
       <section className="mx-auto mt-12 max-w-xl px-6 text-center">
-        <p className="eyebrow text-gold-deep">In the meantime</p>
-        <h2 className="mt-3 text-3xl text-primary">Take your design with you</h2>
+        <p className="eyebrow text-gold-deep">For bakeries</p>
+        <h2 className="mt-3 text-3xl text-primary">Receive Caked briefs from local clients</h2>
         <p className="mt-3 leading-relaxed text-muted-foreground">
-          Each saved creation has a written brief you can copy and hand to your own pâtissier.
+          Home bakers, custom bakeries and featured partners can join with a monthly plan. The
+          directory stays empty until real bakeries are listed.
         </p>
-        <Link to="/creations" className={btn({ variant: "outline", className: "mt-7" })}>
-          Open My Creations
-        </Link>
+        <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link to="/partners" className={btn({ variant: "solid" })}>
+            For Bakeries
+          </Link>
+          <Link to="/creations" className={btn({ variant: "outline" })}>
+            Open My Creations
+          </Link>
+        </div>
       </section>
     </div>
   );

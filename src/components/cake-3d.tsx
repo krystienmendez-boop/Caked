@@ -9,6 +9,8 @@ import {
   useMemo,
   useRef,
   type ComponentRef,
+  type MutableRefObject,
+  type RefObject,
 } from "react";
 import * as THREE from "three";
 
@@ -300,6 +302,18 @@ function Beads({
   roughness?: number;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const geometry = useMemo(() => new THREE.SphereGeometry(1, 12, 10), []);
+  const material = useMemo(
+    () => new THREE.MeshStandardMaterial({ metalness, roughness }),
+    [metalness, roughness],
+  );
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material],
+  );
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -321,12 +335,9 @@ function Beads({
     <instancedMesh
       key={items.length}
       ref={ref}
-      args={[undefined, undefined, items.length]}
+      args={[geometry, material, items.length]}
       frustumCulled={false}
-    >
-      <sphereGeometry args={[1, 16, 12]} />
-      <meshStandardMaterial metalness={metalness} roughness={roughness} />
-    </instancedMesh>
+    />
   );
 }
 
@@ -638,48 +649,60 @@ function Tier({
     },
     [made],
   );
-  const finish = {
-    roughness: frosting === "ganache" ? 0.16 : frosting === "fondant" ? 0.5 : 0.88,
-    clearcoat: frosting === "ganache" ? 1 : frosting === "fondant" ? 0.25 : 0,
-    clearcoatRoughness: 0.15,
-    side: THREE.DoubleSide,
-  } as const;
+  const finish = useMemo(
+    () => ({
+      roughness: frosting === "ganache" ? 0.16 : frosting === "fondant" ? 0.5 : 0.88,
+      clearcoat: frosting === "ganache" ? 1 : frosting === "fondant" ? 0.25 : 0,
+      clearcoatRoughness: 0.15,
+      side: THREE.DoubleSide,
+    }),
+    [frosting],
+  );
+  const materials = useMemo(() => {
+    const wall = new THREE.MeshPhysicalMaterial({ map: made.texture, ...finish });
+    const cap = new THREE.MeshPhysicalMaterial({ color: design.color, ...finish });
+    const band = new THREE.MeshStandardMaterial({
+      color: design.accent,
+      roughness: ribbon === "velvet" ? 1 : 0.32,
+      side: THREE.DoubleSide,
+    });
+    const drip = new THREE.MeshPhysicalMaterial({
+      color: DRIP,
+      roughness: 0.2,
+      clearcoat: 1,
+      side: THREE.DoubleSide,
+    });
+    return { wall, cap, band, drip };
+  }, [made.texture, finish, design.color, design.accent, ribbon]);
+  useEffect(
+    () => () => {
+      materials.wall.dispose();
+      materials.cap.dispose();
+      materials.band.dispose();
+      materials.drip.dispose();
+    },
+    [materials],
+  );
   const dripping = isTop && design.decorations.includes("drip");
   return (
     <group>
-      <mesh geometry={made.wall}>
-        <meshPhysicalMaterial map={made.texture} {...finish} />
-      </mesh>
-      <mesh geometry={made.cap} rotation-x={-Math.PI / 2} position-y={y + h}>
-        <meshPhysicalMaterial color={design.color} {...finish} />
-      </mesh>
-      {ribbon !== "none" && (
-        <mesh geometry={made.band}>
-          <meshStandardMaterial
-            color={design.accent}
-            roughness={ribbon === "velvet" ? 1 : 0.32}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
+      <mesh geometry={made.wall} material={materials.wall} />
+      <mesh
+        geometry={made.cap}
+        material={materials.cap}
+        rotation-x={-Math.PI / 2}
+        position-y={y + h}
+      />
+      {ribbon !== "none" && <mesh geometry={made.band} material={materials.band} />}
       {dripping && (
         <>
-          <mesh geometry={made.drip}>
-            <meshPhysicalMaterial
-              color={DRIP}
-              roughness={0.2}
-              clearcoat={1}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-          <mesh geometry={made.cap} rotation-x={-Math.PI / 2} position-y={y + h + 0.006}>
-            <meshPhysicalMaterial
-              color={DRIP}
-              roughness={0.2}
-              clearcoat={1}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
+          <mesh geometry={made.drip} material={materials.drip} />
+          <mesh
+            geometry={made.cap}
+            material={materials.drip}
+            rotation-x={-Math.PI / 2}
+            position-y={y + h + 0.006}
+          />
         </>
       )}
     </group>
@@ -703,42 +726,134 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+type Motion = { azimuth: number | null; distance: number | null };
+
+/** Eases programmatic turns and zooms so buttons never snap the camera. */
+function SmoothRig({
+  controls,
+  motion,
+}: {
+  controls: RefObject<ComponentRef<typeof OrbitControls> | null>;
+  motion: MutableRefObject<Motion>;
+}) {
+  useFrame((_, delta) => {
+    const c = controls.current;
+    if (!c) return;
+    const dt = Math.min(delta, 0.05);
+    const ease = 1 - Math.exp(-10 * dt);
+    let moved = false;
+    if (motion.current.azimuth !== null) {
+      const current = c.getAzimuthalAngle();
+      const next = THREE.MathUtils.lerp(current, motion.current.azimuth, ease);
+      c.setAzimuthalAngle(next);
+      moved = true;
+      if (Math.abs(next - motion.current.azimuth) < 0.002) {
+        c.setAzimuthalAngle(motion.current.azimuth);
+        motion.current.azimuth = null;
+      }
+    }
+    if (motion.current.distance !== null) {
+      const offset = c.object.position.clone().sub(c.target);
+      const next = THREE.MathUtils.lerp(offset.length(), motion.current.distance, ease);
+      c.object.position.copy(c.target).add(offset.setLength(next));
+      moved = true;
+      if (Math.abs(next - motion.current.distance) < 0.002) motion.current.distance = null;
+    }
+    if (moved) c.update();
+  });
+  return null;
+}
+
+function Stand({ plate }: { plate: number }) {
+  const geos = useMemo(
+    () => ({
+      top: new THREE.CylinderGeometry(plate, plate * 0.96, 0.06, 48),
+      stem: new THREE.CylinderGeometry(0.13, 0.24, 0.5, 24),
+      foot: new THREE.CylinderGeometry(0.5, 0.56, 0.05, 32),
+    }),
+    [plate],
+  );
+  const material = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.85, roughness: 0.3 }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      geos.top.dispose();
+      geos.stem.dispose();
+      geos.foot.dispose();
+      material.dispose();
+    },
+    [geos, material],
+  );
+  return (
+    <group>
+      <mesh geometry={geos.top} material={material} position-y={-0.03} />
+      <mesh geometry={geos.stem} material={material} position-y={-0.3} />
+      <mesh geometry={geos.foot} material={material} position-y={-0.575} />
+    </group>
+  );
+}
+
 const Cake3D = forwardRef<
   Cake3DHandle,
   { design: CakeDesign; onAngle?: (degrees: number) => void }
 >(function Cake3D({ design, onAngle }, ref) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const motion = useRef<Motion>({ azimuth: null, distance: null });
   const tiers = useMemo(() => tierSizes(design.tiers), [design.tiers]);
   const beads = useMemo(() => decorate(design), [design]);
   const height = (tiers[0]?.h ?? 1) * tiers.length;
-  const plate =
-    Math.max(...outline(design.shape, tiers[0]?.r ?? 1).map(([x, z]) => Math.hypot(x, z))) + 0.2;
+  const plate = useMemo(
+    () =>
+      Math.max(...outline(design.shape, tiers[0]?.r ?? 1).map(([x, z]) => Math.hypot(x, z))) + 0.2,
+    [design.shape, tiers],
+  );
   const targetY = height / 2 - 0.15;
   const distance = 3.6 + height * 0.85;
+  const camera = useMemo(
+    () => ({
+      position: [0, targetY + 0.9, distance] as [number, number, number],
+      fov: 35,
+      near: 0.1,
+      far: 50,
+    }),
+    [targetY, distance],
+  );
 
   useImperativeHandle(ref, () => ({
     zoom: (factor) => {
       const c = controls.current;
       if (!c) return;
-      const offset = c.object.position.clone().sub(c.target);
-      const length = Math.min(c.maxDistance, Math.max(c.minDistance, offset.length() * factor));
-      c.object.position.copy(c.target).add(offset.setLength(length));
-      c.update();
+      const current = motion.current.distance ?? c.object.position.clone().sub(c.target).length();
+      motion.current.distance = Math.min(c.maxDistance, Math.max(c.minDistance, current * factor));
     },
     turn: (degrees) => {
-      controls.current?.setAzimuthalAngle((degrees * Math.PI) / 180);
-      controls.current?.update();
+      motion.current.azimuth = (degrees * Math.PI) / 180;
     },
-    reset: () => controls.current?.reset(),
+    reset: () => {
+      motion.current.azimuth = 0;
+      motion.current.distance = distance;
+    },
   }));
 
   return (
-    <div ref={wrap} className="size-full touch-none">
+    <div
+      ref={wrap}
+      className="size-full touch-none overflow-hidden"
+      style={{ touchAction: "none" }}
+    >
       <Canvas
-        frameloop="demand"
+        frameloop="always"
         dpr={[1, 2]}
-        camera={{ position: [0, targetY + 0.9, distance], fov: 35, near: 0.1, far: 50 }}
+        camera={camera}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
+        resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
+        style={{ width: "100%", height: "100%", touchAction: "none", display: "block" }}
+        onCreated={({ gl }) => {
+          gl.domElement.style.touchAction = "none";
+        }}
         aria-label="Your cake in three dimensions. Drag to turn it, pinch to zoom."
       >
         <ambientLight intensity={0.55} />
@@ -781,39 +896,33 @@ const Cake3D = forwardRef<
         <Beads items={beads.soft} />
         <Beads items={beads.gold} metalness={0.9} roughness={0.3} />
 
-        <group>
-          <mesh position-y={-0.03}>
-            <cylinderGeometry args={[plate, plate * 0.96, 0.06, 64]} />
-            <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} />
-          </mesh>
-          <mesh position-y={-0.3}>
-            <cylinderGeometry args={[0.13, 0.24, 0.5, 32]} />
-            <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} />
-          </mesh>
-          <mesh position-y={-0.575}>
-            <cylinderGeometry args={[0.5, 0.56, 0.05, 48]} />
-            <meshStandardMaterial color={GOLD} metalness={0.85} roughness={0.3} />
-          </mesh>
-        </group>
+        <Stand plate={plate} />
 
         <OrbitControls
           ref={controls}
+          makeDefault
           target={[0, targetY, 0]}
           enablePan={false}
           enableDamping
-          dampingFactor={0.12}
-          rotateSpeed={0.7}
+          dampingFactor={0.07}
+          rotateSpeed={0.65}
+          zoomSpeed={0.75}
           minAzimuthAngle={-HALF_TURN}
           maxAzimuthAngle={HALF_TURN}
           minPolarAngle={0.85}
           maxPolarAngle={1.62}
           minDistance={1.3}
           maxDistance={distance * 1.35}
+          onStart={() => {
+            motion.current.azimuth = null;
+            motion.current.distance = null;
+          }}
           onChange={() => {
             const c = controls.current;
             if (c && onAngle) onAngle(Math.round((c.getAzimuthalAngle() * 180) / Math.PI));
           }}
         />
+        <SmoothRig controls={controls} motion={motion} />
         <Ready onReady={() => wrap.current?.setAttribute("data-scene-ready", "")} />
       </Canvas>
     </div>

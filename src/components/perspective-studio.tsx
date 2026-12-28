@@ -79,12 +79,18 @@ const VIEW_BTN =
 /** The 3D cake with its controls. Falls back to the flat drawing where 3D graphics are unavailable. */
 function Digital({ design }: { design: CakeDesign }) {
   const cake = useRef<Cake3DHandle>(null);
-  const [angle, setAngle] = useState(0);
+  const angleLabel = useRef<HTMLParagraphElement>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
   useEffect(() => {
     const probe = document.createElement("canvas");
     setSupported(!!(probe.getContext("webgl2") ?? probe.getContext("webgl")));
   }, []);
+  const onAngle = (degrees: number) => {
+    const el = angleLabel.current;
+    if (!el) return;
+    el.textContent =
+      degrees === 0 ? "Front" : `${Math.abs(degrees)}° ${degrees < 0 ? "left" : "right"}`;
+  };
   if (supported === null) return <div className="niche size-full" />;
   if (!supported) {
     return (
@@ -101,13 +107,14 @@ function Digital({ design }: { design: CakeDesign }) {
   return (
     <div className="niche relative size-full overflow-hidden">
       <Suspense fallback={null}>
-        <Cake3D ref={cake} design={design} onAngle={setAngle} />
+        <Cake3D ref={cake} design={design} onAngle={onAngle} />
       </Suspense>
       <p
+        ref={angleLabel}
         className="eyebrow absolute left-4 top-4 bg-background/85 px-2 py-1 text-primary"
         aria-live="polite"
       >
-        {angle === 0 ? "Front" : `${Math.abs(angle)}° ${angle < 0 ? "left" : "right"}`}
+        Front
       </p>
       <div className="absolute bottom-4 right-4 flex flex-col gap-2">
         <button

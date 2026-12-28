@@ -1,6 +1,6 @@
 // The 3D cake for the Perspective Studio. Browser only: load it with React.lazy.
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   forwardRef,
   useEffect,
@@ -747,7 +747,7 @@ function SmoothRig({
       const next = THREE.MathUtils.lerp(current, motion.current.azimuth, ease);
       c.setAzimuthalAngle(next);
       moved = true;
-      if (Math.abs(next - motion.current.azimuth) < 0.002) {
+      if (Math.abs(next - motion.current.azimuth) < 0.01) {
         c.setAzimuthalAngle(motion.current.azimuth);
         motion.current.azimuth = null;
       }
@@ -761,6 +761,46 @@ function SmoothRig({
     }
     if (moved) c.update();
   });
+  return null;
+}
+
+/** Pulls the camera back far enough for the cake and stand to fit a narrow phone canvas. */
+function fittedDistance(height: number, plate: number, aspect: number) {
+  const vFov = (35 * Math.PI) / 180;
+  const safeAspect = Math.max(aspect, 0.35);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
+  const distW = (plate + 0.28) / Math.tan(hFov / 2);
+  const distH = (height / 2 + 0.9) / Math.tan(vFov / 2);
+  return Math.max(3.6 + height * 0.85, distW, distH) * 1.1;
+}
+
+function FitCamera({
+  height,
+  plate,
+  targetY,
+  controls,
+  fitted,
+}: {
+  height: number;
+  plate: number;
+  targetY: number;
+  controls: RefObject<ComponentRef<typeof OrbitControls> | null>;
+  fitted: MutableRefObject<number>;
+}) {
+  const { camera, size } = useThree();
+  useLayoutEffect(() => {
+    const next = fittedDistance(height, plate, size.width / Math.max(size.height, 1));
+    fitted.current = next;
+    const c = controls.current;
+    if (c) {
+      const offset = c.object.position.clone().sub(c.target);
+      c.object.position.copy(c.target).add(offset.setLength(next));
+      c.maxDistance = next * 1.35;
+      c.update();
+      return;
+    }
+    camera.position.set(0, targetY + 0.9, next);
+  }, [camera, controls, fitted, height, plate, size.height, size.width, targetY]);
   return null;
 }
 
@@ -797,11 +837,12 @@ function Stand({ plate }: { plate: number }) {
 
 const Cake3D = forwardRef<
   Cake3DHandle,
-  { design: CakeDesign; onAngle?: (degrees: number) => void }
->(function Cake3D({ design, onAngle }, ref) {
+  { design: CakeDesign; onAngle?: (degrees: number) => void; onReady?: () => void }
+>(function Cake3D({ design, onAngle, onReady }, ref) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const motion = useRef<Motion>({ azimuth: null, distance: null });
+  const fitted = useRef(3.6);
   const tiers = useMemo(() => tierSizes(design.tiers), [design.tiers]);
   const beads = useMemo(() => decorate(design), [design]);
   const height = (tiers[0]?.h ?? 1) * tiers.length;
@@ -811,7 +852,8 @@ const Cake3D = forwardRef<
     [design.shape, tiers],
   );
   const targetY = height / 2 - 0.15;
-  const distance = 3.6 + height * 0.85;
+  const distance = fittedDistance(height, plate, 1);
+  fitted.current = distance;
   const camera = useMemo(
     () => ({
       position: [0, targetY + 0.9, distance] as [number, number, number],
@@ -834,7 +876,7 @@ const Cake3D = forwardRef<
     },
     reset: () => {
       motion.current.azimuth = 0;
-      motion.current.distance = distance;
+      motion.current.distance = fitted.current;
     },
   }));
 
@@ -897,6 +939,13 @@ const Cake3D = forwardRef<
         <Beads items={beads.gold} metalness={0.9} roughness={0.3} />
 
         <Stand plate={plate} />
+        <FitCamera
+          height={height}
+          plate={plate}
+          targetY={targetY}
+          controls={controls}
+          fitted={fitted}
+        />
 
         <OrbitControls
           ref={controls}
@@ -923,7 +972,12 @@ const Cake3D = forwardRef<
           }}
         />
         <SmoothRig controls={controls} motion={motion} />
-        <Ready onReady={() => wrap.current?.setAttribute("data-scene-ready", "")} />
+        <Ready
+          onReady={() => {
+            wrap.current?.setAttribute("data-scene-ready", "");
+            onReady?.();
+          }}
+        />
       </Canvas>
     </div>
   );

@@ -81,6 +81,7 @@ function Digital({ design }: { design: CakeDesign }) {
   const cake = useRef<Cake3DHandle>(null);
   const angleLabel = useRef<HTMLParagraphElement>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const probe = document.createElement("canvas");
     setSupported(!!(probe.getContext("webgl2") ?? probe.getContext("webgl")));
@@ -107,8 +108,13 @@ function Digital({ design }: { design: CakeDesign }) {
   return (
     <div className="niche relative size-full overflow-hidden">
       <Suspense fallback={null}>
-        <Cake3D ref={cake} design={design} onAngle={onAngle} />
+        <Cake3D ref={cake} design={design} onAngle={onAngle} onReady={() => setReady(true)} />
       </Suspense>
+      {!ready && (
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+          Preparing the cake…
+        </p>
+      )}
       <p
         ref={angleLabel}
         className="eyebrow absolute left-4 top-4 bg-background/85 px-2 py-1 text-primary"

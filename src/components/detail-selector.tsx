@@ -274,11 +274,9 @@ export function DetailSelector({
                   className="max-h-full max-w-full object-contain drop-shadow-lg"
                 />
               </div>
-              <fieldset className="border-t border-border px-5 py-4">
-                <legend className="eyebrow float-left mb-3 w-full text-gold-deep">
-                  File it under
-                </legend>
-                <div className="flex flex-wrap gap-2">
+              <div className="border-t border-border px-5 py-4">
+                <p className="eyebrow mb-3 text-gold-deep">File it under</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="File it under">
                   {ELEMENT_CATEGORIES.map((c) => (
                     <button
                       key={c.id}
@@ -312,7 +310,7 @@ export function DetailSelector({
                     Save detail
                   </button>
                 </div>
-              </fieldset>
+              </div>
             </div>
           ) : (
             <>

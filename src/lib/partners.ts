@@ -67,9 +67,16 @@ export function validatePartnerApplication(
   const cityState = input.cityState.trim();
   const email = input.email.trim();
   if (!bakeryName) return { ok: false, error: "Please enter the bakery name." };
+  if (bakeryName.length > 80)
+    return { ok: false, error: "Bakery name must be 80 characters or fewer." };
   if (!presence) return { ok: false, error: "Please add an Instagram handle or website." };
+  if (presence.length > 120)
+    return { ok: false, error: "Instagram or website must be 120 characters or fewer." };
   if (!cityState) return { ok: false, error: "Please enter the city and state." };
-  if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid email address." };
+  if (cityState.length > 80)
+    return { ok: false, error: "City and state must be 80 characters or fewer." };
+  if (!EMAIL.test(email) || email.length > 120)
+    return { ok: false, error: "Please enter a valid email address." };
   if (!isPartnerTier(input.tier)) return { ok: false, error: "Please choose a partner plan." };
   return { ok: true, value: { bakeryName, presence, cityState, email, tier: input.tier } };
 }

@@ -51,7 +51,7 @@ export function clientIp(request: Request): string {
   return forwarded || "unknown";
 }
 
-async function meta(key: string): Promise<string> {
+export async function analyticsMeta(key: string): Promise<string> {
   const rows = await sql<{ value: string }>("select value from analytics_meta where key = $1", [
     key,
   ]);
@@ -76,8 +76,8 @@ export async function recordVisit(input: {
   const path = normalizePath(input.path);
   if (!path) return false;
   const day = new Date().toISOString().slice(0, 10);
-  const dailySalt = await meta(`daily-salt:${day}`);
-  const stableSalt = await meta("stable-salt");
+  const dailySalt = await analyticsMeta(`daily-salt:${day}`);
+  const stableSalt = await analyticsMeta("stable-salt");
   const ua = input.ua.slice(0, 180);
   await sql(
     `insert into analytics_hits (day, path, referrer, daily_visitor, stable_visitor)
@@ -146,7 +146,18 @@ export async function loadSummary(): Promise<AnalyticsSummary> {
   };
 }
 
-export function statsHtml(summary: AnalyticsSummary): string {
+export function statsHtml(
+  summary: AnalyticsSummary,
+  applications: {
+    createdAt: string;
+    bakeryName: string;
+    presence: string;
+    cityState: string;
+    email: string;
+    planName: string;
+    price: number;
+  }[] = [],
+): string {
   const card = (label: string, views: number, visitors: number) =>
     `<article><p>${label}</p><strong>${views}</strong><span>${visitors} unique visitors</span></article>`;
   const rows = (items: { label: string; pageviews: number }[]) =>
@@ -187,6 +198,20 @@ export function statsHtml(summary: AnalyticsSummary): string {
     <table><thead><tr><th>Page</th><th>Views</th></tr></thead><tbody>${rows(summary.pages.map((p) => ({ label: p.path, pageviews: p.pageviews })))}</tbody></table>
     <h2>Referrers</h2>
     <table><thead><tr><th>Source</th><th>Views</th></tr></thead><tbody>${rows(summary.referrers.map((p) => ({ label: p.referrer, pageviews: p.pageviews })))}</tbody></table>
+    <h2>Bakery applications</h2>
+    <table>
+      <thead><tr><th>Received</th><th>Bakery</th><th>Instagram or website</th><th>City and state</th><th>Email</th><th>Plan</th></tr></thead>
+      <tbody>${
+        applications.length
+          ? applications
+              .map(
+                (item) =>
+                  `<tr><td>${escapeHtml(item.createdAt)}</td><td>${escapeHtml(item.bakeryName)}</td><td>${escapeHtml(item.presence)}</td><td>${escapeHtml(item.cityState)}</td><td>${escapeHtml(item.email)}</td><td>${escapeHtml(`${item.planName} · $${item.price}/mo`)}</td></tr>`,
+              )
+              .join("")
+          : `<tr><td colspan="6">None yet</td></tr>`
+      }</tbody>
+    </table>
   </main>
 </body>
 </html>`;

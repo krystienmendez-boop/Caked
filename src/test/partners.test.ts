@@ -28,5 +28,14 @@ describe("Bakery partner plans", () => {
         tier: "custom",
       }).ok,
     ).toBe(false);
+    expect(
+      validatePartnerApplication({
+        bakeryName: "A".repeat(81),
+        presence: "@ivoryoven",
+        cityState: "Austin, TX",
+        email: "hello@ivoryoven.example",
+        tier: "custom",
+      }).ok,
+    ).toBe(false);
   });
 });

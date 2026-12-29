@@ -18,7 +18,6 @@ import {
   validatePartnerApplication,
   type PartnerTierId,
 } from "@/lib/partners";
-import { loadPartnerApplications, newId, savePartnerApplications } from "@/lib/storage";
 
 export const Route = createFileRoute("/partners")({
   validateSearch: (search: Record<string, unknown>): { apply?: PartnerTierId } => {
@@ -59,11 +58,15 @@ function Partners() {
   const [presence, setPresence] = useState("");
   const [cityState, setCityState] = useState("");
   const [email, setEmail] = useState("");
+  const [companyFax, setCompanyFax] = useState("");
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
 
   const openApply = (next: PartnerTierId) => {
     setTier(next);
     setSent(false);
+    setError("");
     setOpen(true);
     void navigate({ to: ".", search: { apply: next }, replace: true });
   };
@@ -73,28 +76,48 @@ function Partners() {
     if (!nextOpen) void navigate({ to: ".", search: {}, replace: true });
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const checked = validatePartnerApplication({ bakeryName, presence, cityState, email, tier });
     if (!checked.ok) {
+      setError(checked.error);
       toast.error(checked.error);
       return;
     }
-    const application = { id: newId(), createdAt: Date.now(), ...checked.value };
-    if (!savePartnerApplications([application, ...loadPartnerApplications()])) {
-      toast.error("Your device has no room left to keep this application.");
-      return;
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/partner-applications", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...checked.value, companyFax }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!response.ok || payload?.ok !== true) {
+        const message = payload?.error || "The application could not be sent. Please try again.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+      setSent(true);
+      toast.success("Your bakery partner application was sent to Caked.");
+    } catch {
+      const message = "The application could not be sent. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSending(false);
     }
-    setSent(true);
-    toast.success("Your bakery partner application is saved on this device.");
   };
 
   return (
     <div className="pb-16">
       <PageIntro eyebrow="For Bakeries" title="Partner with Caked">
         Monthly plans for cake artists and bakeries. Every price ends in 5, and you can cancel
-        anytime. Billing is not connected yet: apply now and we will keep your inquiry on this
-        device.
+        anytime. Billing is not connected yet. Applications are sent to Caked for review.
       </PageIntro>
 
       <section className="mx-auto grid max-w-6xl gap-6 px-6 lg:grid-cols-3">
@@ -146,8 +169,8 @@ function Partners() {
         <p className="eyebrow text-gold-deep">Onboarding</p>
         <h2 className="mt-3 text-3xl text-primary">Join as a bakery partner</h2>
         <p className="mt-3 leading-relaxed text-muted-foreground">
-          Tell us about the bakery, choose a monthly plan, and we will confirm the application on
-          this device. No card is charged today.
+          Tell us about the bakery and choose a monthly plan. The application is sent to Caked for
+          review. No card is charged today.
         </p>
         <button
           type="button"
@@ -173,9 +196,8 @@ function Partners() {
                   Application received
                 </DialogTitle>
                 <DialogDescription>
-                  Thank you. {bakeryName.trim() || "Your bakery"} is saved as a{" "}
-                  {planById(tier).name} inquiry on this device. No payment was taken, and you can
-                  cancel anytime once billing opens.
+                  Thank you. {bakeryName.trim() || "Your bakery"} was sent to Caked as a{" "}
+                  {planById(tier).name} application for review. No payment was taken.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
@@ -195,11 +217,24 @@ function Partners() {
                   Apply / Join as a Bakery Partner
                 </DialogTitle>
                 <DialogDescription>
-                  Share the bakery details and choose a monthly plan. This inquiry stays on your
-                  device until partner billing is connected.
+                  Share the bakery details and choose a monthly plan. The application is sent to
+                  Caked for review. No payment is taken.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={submit} className="mt-2">
+                <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
+                  This application is sent to Caked for review. It is not stored only on this
+                  device.
+                </p>
+                <label className="sr-only" aria-hidden="true">
+                  Company fax
+                  <input
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={companyFax}
+                    onChange={(e) => setCompanyFax(e.target.value)}
+                  />
+                </label>
                 <label className="block">
                   <span className="eyebrow text-muted-foreground">Bakery name</span>
                   <input
@@ -266,9 +301,18 @@ function Partners() {
                     ))}
                   </div>
                 </fieldset>
+                {error ? (
+                  <p role="alert" className="mt-4 text-sm text-primary">
+                    {error}
+                  </p>
+                ) : null}
                 <DialogFooter className="mt-6">
-                  <button type="submit" className={btn({ variant: "gold", className: "w-full" })}>
-                    Send application
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className={btn({ variant: "gold", className: "w-full" })}
+                  >
+                    {sending ? "Sending…" : "Send application"}
                   </button>
                 </DialogFooter>
               </form>

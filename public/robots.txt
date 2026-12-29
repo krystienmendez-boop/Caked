@@ -14,3 +14,4 @@ User-agent: *
 Allow: /
 Disallow: /owner-stats
 Disallow: /api/collect-visit
+Disallow: /api/partner-applications

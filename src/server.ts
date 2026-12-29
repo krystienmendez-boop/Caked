@@ -11,6 +11,11 @@ import {
   statsHtml,
   tokensMatch,
 } from "./lib/analytics";
+import {
+  APPLY_PATH,
+  loadPartnerApplications,
+  savePartnerApplication,
+} from "./lib/partner-applications";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -78,13 +83,39 @@ async function handleAnalytics(request: Request): Promise<Response | null> {
     }
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
+  if (url.pathname === APPLY_PATH) {
+    if (request.method !== "POST") return notFoundResponse();
+    try {
+      const body = (await request.json()) as Record<string, unknown>;
+      const result = await savePartnerApplication({
+        bakeryName: typeof body.bakeryName === "string" ? body.bakeryName : "",
+        presence: typeof body.presence === "string" ? body.presence : "",
+        cityState: typeof body.cityState === "string" ? body.cityState : "",
+        email: typeof body.email === "string" ? body.email : "",
+        tier: typeof body.tier === "string" ? body.tier : "",
+        honeypot: typeof body.companyFax === "string" ? body.companyFax : "",
+        ip: clientIp(request),
+      });
+      if (!result.ok) {
+        return Response.json({ ok: false, error: result.error }, { status: result.status });
+      }
+      return Response.json({ ok: true }, { status: 200, headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      console.error(error);
+      return Response.json(
+        { ok: false, error: "The application could not be saved. Please try again." },
+        { status: 503 },
+      );
+    }
+  }
   if (url.pathname === STATS_PATH) {
     const expected = ownerToken();
     const given = url.searchParams.get("key") ?? "";
     if (!expected || !tokensMatch(given, expected)) return notFoundResponse();
     try {
       const summary = await loadSummary();
-      return new Response(statsHtml(summary), {
+      const applications = await loadPartnerApplications();
+      return new Response(statsHtml(summary, applications), {
         status: 200,
         headers: {
           "content-type": "text/html; charset=utf-8",

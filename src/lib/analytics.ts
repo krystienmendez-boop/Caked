@@ -4,6 +4,16 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 
 export const STATS_PATH = "/owner-stats";
+
+export function isStatsPath(pathname: string): boolean {
+  return pathname === STATS_PATH || pathname === `${STATS_PATH}/`;
+}
+
+/** Copying the token can pick up spaces or a trailing slash. */
+export function normalizeOwnerKey(raw: string): string {
+  return raw.trim().replace(/\/+$/, "");
+}
+
 export const COLLECT_PATH = "/api/collect-visit";
 
 const TRACKED_PATHS = new Set(["/", "/studio", "/lab", "/creations", "/bakery", "/partners"]);
@@ -41,7 +51,7 @@ export function tokensMatch(given: string, expected: string): boolean {
 }
 
 export function ownerToken(): string {
-  return process.env.CAKED_OWNER_STATS_TOKEN?.trim() ?? "";
+  return normalizeOwnerKey(process.env.CAKED_OWNER_STATS_TOKEN ?? "");
 }
 
 export function clientIp(request: Request): string {

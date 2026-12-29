@@ -7,7 +7,8 @@ export function VisitTracker() {
   const last = useRef<string | null>(null);
 
   useEffect(() => {
-    if (pathname === "/owner-stats" || last.current === pathname) return;
+    if (pathname === "/owner-stats" || pathname === "/owner-stats/" || last.current === pathname)
+      return;
     last.current = pathname;
     const body = JSON.stringify({
       path: pathname,

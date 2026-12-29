@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { hashVisitor, normalizePath, referrerHost, tokensMatch } from "@/lib/analytics";
+import {
+  hashVisitor,
+  isStatsPath,
+  normalizeOwnerKey,
+  normalizePath,
+  referrerHost,
+  tokensMatch,
+} from "@/lib/analytics";
 
 describe("Owner analytics helpers", () => {
   it("tracks only public app pages and ignores the stats path", () => {
@@ -21,5 +28,8 @@ describe("Owner analytics helpers", () => {
     expect(hash).not.toContain("203.0.113.9");
     expect(tokensMatch("abc", "abc")).toBe(true);
     expect(tokensMatch("abc", "abd")).toBe(false);
+    expect(normalizeOwnerKey("  abc/\n")).toBe("abc");
+    expect(isStatsPath("/owner-stats")).toBe(true);
+    expect(isStatsPath("/owner-stats/")).toBe(true);
   });
 });

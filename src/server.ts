@@ -2,10 +2,11 @@ import "./lib/error-capture";
 
 import {
   COLLECT_PATH,
-  STATS_PATH,
   clientIp,
   loadSummary,
   notFoundResponse,
+  isStatsPath,
+  normalizeOwnerKey,
   ownerToken,
   recordVisit,
   statsHtml,
@@ -108,9 +109,9 @@ async function handleAnalytics(request: Request): Promise<Response | null> {
       );
     }
   }
-  if (url.pathname === STATS_PATH) {
+  if (isStatsPath(url.pathname)) {
     const expected = ownerToken();
-    const given = url.searchParams.get("key") ?? "";
+    const given = normalizeOwnerKey(url.searchParams.get("key") ?? "");
     if (!expected || !tokensMatch(given, expected)) return notFoundResponse();
     try {
       const summary = await loadSummary();

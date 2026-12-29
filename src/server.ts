@@ -1,5 +1,16 @@
 import "./lib/error-capture";
 
+import {
+  COLLECT_PATH,
+  STATS_PATH,
+  clientIp,
+  loadSummary,
+  notFoundResponse,
+  ownerToken,
+  recordVisit,
+  statsHtml,
+  tokensMatch,
+} from "./lib/analytics";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -47,9 +58,53 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
+async function handleAnalytics(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname === COLLECT_PATH) {
+    if (request.method !== "POST") return notFoundResponse();
+    try {
+      const body = (await request.json()) as { path?: unknown; referrer?: unknown };
+      const path = typeof body.path === "string" ? body.path : "";
+      const referrer =
+        typeof body.referrer === "string" ? body.referrer : request.headers.get("referer");
+      await recordVisit({
+        path,
+        referrer,
+        ip: clientIp(request),
+        ua: request.headers.get("user-agent") ?? "",
+      });
+    } catch (error) {
+      console.error(error);
+    }
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  }
+  if (url.pathname === STATS_PATH) {
+    const expected = ownerToken();
+    const given = url.searchParams.get("key") ?? "";
+    if (!expected || !tokensMatch(given, expected)) return notFoundResponse();
+    try {
+      const summary = await loadSummary();
+      return new Response(statsHtml(summary), {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "x-robots-tag": "noindex, nofollow, noarchive",
+          "cache-control": "no-store",
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      return new Response("Stats unavailable", { status: 503 });
+    }
+  }
+  return null;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const analytics = await handleAnalytics(request);
+      if (analytics) return analytics;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -12,3 +12,5 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /owner-stats
+Disallow: /api/collect-visit
